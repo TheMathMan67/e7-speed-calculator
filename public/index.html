@@ -27,13 +27,13 @@
       padding: 24px 16px 48px;
       line-height: 1.5;
     }
-    .container { max-width: 780px; margin: 0 auto; }
+    .container { max-width: 760px; margin: 0 auto; }
     h1 { font-size: 1.5rem; margin: 0 0 6px; }
     .subtitle { color: var(--muted); font-size: 0.92rem; margin: 0 0 20px; }
 
     .mode-toggle {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
       background: var(--card-alt);
       padding: 6px;
@@ -41,14 +41,14 @@
       border: 1px solid var(--border);
       margin-bottom: 18px;
     }
-    @media (max-width: 640px) {
+    @media (max-width: 560px) {
       .mode-toggle { grid-template-columns: 1fr; }
     }
     .mode-btn {
       border: none;
       border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 0.88rem;
+      padding: 11px 12px;
+      font-size: 0.92rem;
       font-weight: 600;
       cursor: pointer;
       background: transparent;
@@ -91,6 +91,11 @@
     input:focus, select:focus {
       outline: none;
       border-color: var(--accent);
+    }
+    input:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      background: #131c2e;
     }
 
     .results-grid {
@@ -153,18 +158,15 @@
 </head>
 <body>
   <div class="container">
-    <h1>Epic Seven Speed Calculator</h1>
-    <p class="subtitle">The other calculator is wrong and gave me cancer so I decided to vibe code and make a proper calculator. Fuck you.</p>
+    <h1>Epic Seven Turn-1 Speed Calculator</h1>
+    <p class="subtitle">Accounts for 0%–5% starting Speed RNG, CR display rounding, Speed Imprints, and Turn-1 CR pushes/knockbacks.</p>
 
     <div class="mode-toggle">
-      <button type="button" class="mode-btn active" id="modeMyTurn" onclick="setMode('myTurn')">
-        My Turn (100% CR)
+      <button type="button" class="mode-btn active" id="modeMyOutspeed" onclick="setMode('myOutspeed')">
+        My Unit Outspeeds (My CR = 100%)
       </button>
-      <button type="button" class="mode-btn" id="modeEnemyTurn" onclick="setMode('enemyTurn')">
-        Enemy Turn (100% CR)
-      </button>
-      <button type="button" class="mode-btn" id="modeBothCustom" onclick="setMode('bothCustom')">
-        Both Custom CR%
+      <button type="button" class="mode-btn" id="modeEnemyOutspeed" onclick="setMode('enemyOutspeed')">
+        Enemy Outspeeds (Enemy CR ≥ 100%)
       </button>
     </div>
 
@@ -175,12 +177,12 @@
           <input type="number" id="mySpeed" value="324" min="50" max="450" oninput="calculate()" />
         </div>
         <div>
-          <label for="myCR">My Current CR%</label>
-          <input type="number" id="myCR" value="100" min="1" max="250" step="0.1" oninput="calculate()" />
+          <label for="myCR" id="myCRLabel">My Current CR% (Locked at 100%)</label>
+          <input type="number" id="myCR" value="100" min="1" max="100" step="0.1" disabled oninput="calculate()" />
         </div>
         <div>
-          <label for="enemyCR">Enemy Current CR% (can be &gt; 100%)</label>
-          <input type="number" id="enemyCR" value="92" min="0" max="250" step="0.1" oninput="calculate()" />
+          <label for="enemyCR" id="enemyCRLabel">Enemy Current CR% (&lt; 100%)</label>
+          <input type="number" id="enemyCR" value="92" min="1" max="99.9" step="0.1" oninput="calculate()" />
         </div>
         <div>
           <label for="crError">CR Display Rounding Buffer (±%)</label>
@@ -209,7 +211,7 @@
       </div>
 
       <div class="footer-row">
-        <span class="note" id="modeHint">Mode: Your unit is at 100% CR; enter enemy CR% (including &gt; 100% if enemy already passed 100%).</span>
+        <span class="note" id="modeHint">My unit reached 100% CR first. Enter the slower enemy's CR% (below 100%).</span>
         <button type="button" class="reset-btn" onclick="resetDefaults()">Reset Defaults</button>
       </div>
     </div>
@@ -238,28 +240,45 @@
   </div>
 
   <script>
-    let mode = "myTurn";
+    let mode = "myOutspeed";
 
     function setMode(newMode) {
       mode = newMode;
-      document.getElementById("modeMyTurn").classList.toggle("active", mode === "myTurn");
-      document.getElementById("modeEnemyTurn").classList.toggle("active", mode === "enemyTurn");
-      document.getElementById("modeBothCustom").classList.toggle("active", mode === "bothCustom");
+      document.getElementById("modeMyOutspeed").classList.toggle("active", mode === "myOutspeed");
+      document.getElementById("modeEnemyOutspeed").classList.toggle("active", mode === "enemyOutspeed");
 
       const myCRInput = document.getElementById("myCR");
       const enemyCRInput = document.getElementById("enemyCR");
+      const myCRLabel = document.getElementById("myCRLabel");
+      const enemyCRLabel = document.getElementById("enemyCRLabel");
       const modeHint = document.getElementById("modeHint");
 
-      if (mode === "myTurn") {
+      if (mode === "myOutspeed") {
         myCRInput.value = 100;
-        if (parseFloat(enemyCRInput.value) >= 100) enemyCRInput.value = 112;
-        modeHint.textContent = "Mode: Your unit is at 100% CR; enter enemy CR% (including > 100% if enemy already passed 100%).";
-      } else if (mode === "enemyTurn") {
-        enemyCRInput.value = 100;
-        if (parseFloat(myCRInput.value) >= 100) myCRInput.value = 92;
-        modeHint.textContent = "Mode: Enemy unit is at 100% CR; enter your unit's current CR%.";
+        myCRInput.disabled = true;
+        myCRLabel.textContent = "My Current CR% (Locked at 100%)";
+
+        enemyCRInput.min = "1";
+        enemyCRInput.max = "99.9";
+        enemyCRLabel.textContent = "Enemy Current CR% (< 100%)";
+        if (parseFloat(enemyCRInput.value) >= 100 || isNaN(parseFloat(enemyCRInput.value))) {
+          enemyCRInput.value = 92;
+        }
+
+        modeHint.textContent = "My unit reached 100% CR first. Enter the slower enemy's CR% (below 100%).";
       } else {
-        modeHint.textContent = "Mode: Enter custom current CR% for both your unit and the enemy unit.";
+        myCRInput.disabled = false;
+        myCRInput.min = "1";
+        myCRInput.max = "100";
+        myCRInput.value = 100;
+        myCRLabel.textContent = "My Current CR% (≤ 100%)";
+
+        enemyCRInput.min = "100";
+        enemyCRInput.max = "250";
+        enemyCRInput.value = 112;
+        enemyCRLabel.textContent = "Enemy Current CR% (≥ 100%)";
+
+        modeHint.textContent = "Enemy outsped. Enter Enemy CR% (≥ 100%) and My CR% (100% if checked on your turn, or < 100% if checked on enemy's turn).";
       }
       calculate();
     }
@@ -280,8 +299,12 @@
       const myCombatSpeed = mySpeed + myImprint;
       let minCombat, estCombat, maxCombat;
 
-      if (mode === "myTurn") {
-        // Your unit reaches 100% CR; enemy CR can be below, at, or above 100%
+      if (mode === "myOutspeed") {
+        if (enemyCR >= 100) {
+          showWarning("In 'My Unit Outspeeds' mode, Enemy CR% must be below 100%. Switch to 'Enemy Outspeeds' if Enemy CR is 100% or higher.");
+          return;
+        }
+
         const denomSlow = 100 - myCRDelta;
         const denomFast = 95 - myCRDelta;
 
@@ -293,43 +316,39 @@
         minCombat = myCombatSpeed * (((enemyCR - crError) - 5 - enemyCRDelta) / denomSlow);
         estCombat = myCombatSpeed * ((enemyCR - enemyCRDelta) / denomSlow);
         maxCombat = myCombatSpeed * (((enemyCR + crError) - enemyCRDelta) / denomFast);
-      } else if (mode === "enemyTurn") {
-        // Enemy reaches 100% CR while your unit is at myCR
-        const denomForMin = (myCR + crError) - myCRDelta;
-        const denomForEst = myCR - myCRDelta;
-        const denomForMax = (myCR - crError) - 5 - myCRDelta;
+      } else {
+        // Enemy Outspeeds: Enemy CR must be >= 100%, My CR must be <= 100%
+        if (enemyCR < 100) {
+          showWarning("In 'Enemy Outspeeds' mode, Enemy CR% must be 100% or higher.");
+          return;
+        }
+        if (myCR > 100 || myCR <= 0) {
+          showWarning("In 'Enemy Outspeeds' mode, My CR% must be between 1% and 100%.");
+          return;
+        }
 
-        if (denomForMin <= 0 || denomForEst <= 0 || denomForMax <= 0) {
+        // If enemyCR === 100, enemy just hit 100% CR (95% to 100% speed-gained CR, no display rounding added).
+        // If enemyCR > 100, enemy passed 100% CR and is read off the CR bar (subject to ±crError rounding).
+        const enemyAt100 = enemyCR === 100;
+        const enemyMinGain = enemyAt100 ? (95 - enemyCRDelta) : ((enemyCR - crError) - 5 - enemyCRDelta);
+        const enemyEstGain = enemyCR - enemyCRDelta;
+        const enemyMaxGain = enemyAt100 ? (100 - enemyCRDelta) : ((enemyCR + crError) - enemyCRDelta);
+
+        // If myCR === 100, you checked the bar when your unit reached 100% CR (95% to 100% speed-gained CR).
+        // If myCR < 100, you checked the bar while your unit was mid-track (subject to ±crError rounding).
+        const myAt100 = myCR === 100;
+        const myMaxGain = myAt100 ? (100 - myCRDelta) : ((myCR + crError) - myCRDelta);
+        const myEstGain = myCR - myCRDelta;
+        const myMinGain = myAt100 ? (95 - myCRDelta) : ((myCR - crError) - 5 - myCRDelta);
+
+        if (myMaxGain <= 0 || myEstGain <= 0 || myMinGain <= 0) {
           showWarning("Your unit's effective CR gained from speed is too low (≤ 0%) after subtracting RNG/pushes.");
           return;
         }
 
-        minCombat = myCombatSpeed * ((95 - enemyCRDelta) / denomForMin);
-        estCombat = myCombatSpeed * ((100 - enemyCRDelta) / denomForEst);
-        maxCombat = myCombatSpeed * ((100 - enemyCRDelta) / denomForMax);
-      } else {
-        // Custom CR% for both units:
-        // Enemy speed = myCombatSpeed * (enemy_speed_CR / my_speed_CR)
-        // Minimum enemy speed: enemy gains minimum CR ((enemyCR - crError) - 5 - enemyCRDelta),
-        // while your unit gains maximum CR ((myCR + crError) - myCRDelta) -> longest time t.
-        // Maximum enemy speed: enemy gains maximum CR ((enemyCR + crError) - enemyCRDelta),
-        // while your unit gains minimum CR ((myCR - crError) - 5 - myCRDelta) -> shortest time t.
-        const myCRMaxGain = (myCR + crError) - myCRDelta;
-        const myCREstGain = myCR - myCRDelta;
-        const myCRMinGain = (myCR - crError) - 5 - myCRDelta;
-
-        if (myCRMaxGain <= 0 || myCREstGain <= 0 || myCRMinGain <= 0) {
-          showWarning("Your unit's effective CR gained from speed must be greater than 0% after RNG, rounding, and CR pushes.");
-          return;
-        }
-
-        const enemyCRMinGain = (enemyCR - crError) - 5 - enemyCRDelta;
-        const enemyCREstGain = enemyCR - enemyCRDelta;
-        const enemyCRMaxGain = (enemyCR + crError) - enemyCRDelta;
-
-        minCombat = myCombatSpeed * (enemyCRMinGain / myCRMaxGain);
-        estCombat = myCombatSpeed * (enemyCREstGain / myCREstGain);
-        maxCombat = myCombatSpeed * (enemyCRMaxGain / myCRMinGain);
+        minCombat = myCombatSpeed * (enemyMinGain / myMaxGain);
+        estCombat = myCombatSpeed * (enemyEstGain / myEstGain);
+        maxCombat = myCombatSpeed * (enemyMaxGain / myMinGain);
       }
 
       if (minCombat < 0 || estCombat < 0 || maxCombat < 0) {
@@ -362,17 +381,15 @@
 
     function resetDefaults() {
       document.getElementById("mySpeed").value = 324;
-      document.getElementById("myCR").value = mode === "enemyTurn" ? 92 : 100;
-      document.getElementById("enemyCR").value = mode === "enemyTurn" ? 100 : 92;
       document.getElementById("crError").value = "1.0";
       document.getElementById("myImprint").value = 0;
       document.getElementById("enemyImprint").value = 0;
       document.getElementById("myCRDelta").value = 0;
       document.getElementById("enemyCRDelta").value = 0;
-      calculate();
+      setMode(mode);
     }
 
-    calculate();
+    setMode("myOutspeed");
   </script>
 </body>
 </html>
