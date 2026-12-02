@@ -1,9 +1,0 @@
-jsonc
-{
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "e7-speed-calculator",
-  "compatibility_date": "2026-12-01",
-  "assets": {
-    "directory": "./public"
-  }
-}
